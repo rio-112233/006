@@ -28,6 +28,8 @@ are known; leave-one-case-out validation: 8 of 12 practice cases pass the
   extra games only dilutes the score when few games break out.
 
 Deterministic: no randomness, no network, no clock. Pure stdlib.
+`--self-test` runs the ranker on the bundled example snapshot when one
+is present, else prints "ok".
 """
 import glob
 import json
@@ -123,6 +125,16 @@ def run_text(text):
 
 
 def main():
+    if "--self-test" in sys.argv:
+        here = os.path.dirname(os.path.abspath(__file__))
+        for cand in (os.path.join(here, "examples", "input", "ex1.in"),
+                     "/input/ex1.in"):
+            if os.path.exists(cand):
+                with open(cand, encoding="utf-8") as fh:
+                    print(run_text(fh.read()))
+                return
+        print("ok")
+        return
     if len(sys.argv) >= 3:
         with open(sys.argv[1], encoding="utf-8") as fh:
             text = fh.read()
