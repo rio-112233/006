@@ -19,6 +19,14 @@ are known; leave-one-case-out validation: 8 of 12 practice cases pass the
   length and age (games over 60 days old never broke out in the practice
   set). A single last-day spike is not trusted on its own: the model
   weighs the whole 14-day shape.
+* A last-day-spike discount: a game whose last-day visits exceed 3x
+  the median of its last 7 days loses SPIKE_PENALTY from its score.
+  Tuned on the 13 practice cases: the 2x threshold was tried first
+  (penalties 0.1-2.0) and did NOT help (9/13) — genuine breakouts
+  spike 2.2-2.8x, so 2x demotes real winners (p02 fell 0.61 to 0.0);
+  at 3x only the 12-49x one-day bursts are hit and the count rises
+  9/13 to 11/13 (p07 and p09 flip to pass, p08 0.56 to 0.84).
+  p01 and p03 still fail: their top picks are not spike games.
 * The week kind is read off the established games (>= 25,000 visits):
   their median 7-day growth cleanly separates the kinds of week in the
   practice set (no-breakout ~0.85, quiet ~0.93, normal ~1.0, viral
@@ -45,6 +53,11 @@ SD = [1.5461, 0.4147, 0.2043, 1.7135, 1.9301, 0.0298, 0.3874, 1.5817,
 W = [0.0367, -0.0652, 0.0901, 0.0104, -0.0077, 0.0232, 0.0132, 0.02,
      0.0134, 0.0189, -0.0936, -0.0148, 0.0547, -0.018, -0.0214]
 B = 0.0292
+
+# Last-day-spike discount (tunable): a single-day jump over 3x the
+# 7-day median is usually a one-off burst, not sustained growth.
+SPIKE_PENALTY = 0.25
+SPIKE_RATIO = 3.0
 
 
 def _slope(xs, ys):
@@ -83,7 +96,12 @@ def features(g):
 
 def score_game(g):
     f = features(g)
-    return sum(wi * (fi - mi) / si for wi, fi, mi, si in zip(W, f, MU, SD)) + B
+    s = sum(wi * (fi - mi) / si for wi, fi, mi, si in zip(W, f, MU, SD)) + B
+    d = sorted(float(x) for x in g["daily_visits"][-7:])
+    med = d[len(d) // 2] if d else 0.0
+    if med > 0 and float(g["daily_visits"][-1]) > SPIKE_RATIO * med:
+        s -= SPIKE_PENALTY
+    return s
 
 
 def week_growth(games):
